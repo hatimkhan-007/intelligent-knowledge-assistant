@@ -1,0 +1,7 @@
+About this project
+
+This is a sample knowledge document. Replace it with your own PDF and TXT files.
+
+The platform lets users create an account, browse available services and contact support.
+Support is available Monday to Friday from 9 AM to 5 PM Pakistan Standard Time.
+To reset your password, open the login page, click "Forgot password" and follow the email link.
