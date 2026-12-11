@@ -35,15 +35,55 @@ class NotFoundError(AppError):
     code = "not_found"
 
 
-class UpstreamError(AppError):
-    """Gemini or ChromaDB failed."""
-    status_code = 502
-    code = "upstream_error"
-
-
 class DocumentError(AppError):
     status_code = 422
     code = "document_error"
+
+
+class ConfigurationError(AppError):
+    """Missing or invalid server configuration (API key, model name, dimensions)."""
+    status_code = 500
+    code = "configuration_error"
+    retryable = False
+    fallback_eligible = False
+
+
+class UpstreamError(AppError):
+    """Gemini or ChromaDB failed.
+
+    `retryable` tells the retry helper whether trying again can help.
+    `fallback_eligible` tells GeminiService whether another model may succeed.
+    """
+    status_code = 502
+    code = "upstream_error"
+    retryable = False
+    fallback_eligible = False
+
+
+class RateLimitError(UpstreamError):
+    status_code = 429
+    code = "rate_limited"
+    retryable = True
+    fallback_eligible = True  # another model has its own quota
+
+
+class ModelUnavailableError(UpstreamError):
+    code = "ai_model_unavailable"
+    fallback_eligible = True
+
+
+class EmbeddingError(UpstreamError):
+    code = "embedding_error"
+
+
+class VectorStoreError(UpstreamError):
+    code = "vector_db_error"
+
+
+class EmbeddingSpaceMismatchError(VectorStoreError):
+    """The stored vectors were made with a different embedding model/dimension."""
+    status_code = 500
+    code = "embedding_space_mismatch"
 
 
 def _payload(code: str, message: str):
