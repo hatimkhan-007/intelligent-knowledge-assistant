@@ -35,9 +35,15 @@ class Config:
     log_level: str = os.getenv("LOG_LEVEL", "INFO").upper()
 
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
-    chat_model: str = os.getenv("GEMINI_CHAT_MODEL", "gemini-2.5-flash")
-    embedding_model: str = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
+    chat_model: str = os.getenv("GEMINI_CHAT_MODEL", "gemini-3.8-flash")
+    fallback_chat_model: str = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite")
+    chat_temperature: float = _float("GEMINI_TEMPERATURE", 0.3)
+    chat_max_output_tokens: int = _int("GEMINI_MAX_OUTPUT_TOKENS", 2048)
+    gemini_timeout_s: float = _float("GEMINI_TIMEOUT_SECONDS", 60.0)
+    gemini_max_retries: int = _int("GEMINI_MAX_RETRIES", 2)
+    embedding_model: str = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-2")
     embedding_dimensions: int = _int("EMBEDDING_DIMENSIONS", 768)
+    embedding_batch_size: int = _int("EMBEDDING_BATCH_SIZE", 50)
 
     chroma_dir: Path = _path("CHROMA_PERSIST_DIR", "./data/chroma")
     chroma_collection: str = os.getenv("CHROMA_COLLECTION", "fyp_knowledge")
@@ -70,9 +76,13 @@ class Config:
 
     def validate(self) -> None:
         """Raise early with a clear message if required settings are missing."""
-        if not self.gemini_api_key:
-            raise RuntimeError(
+        from app.ai_models import check_dimensions, embedding_family
+        from app.errors import ConfigurationError
+
+        if not self.gemini_api_key.strip():
+            raise ConfigurationError(
                 "GEMINI_API_KEY is not set. Copy .env.example to .env and add your key."
             )
         if self.chunk_overlap >= self.chunk_size:
-            raise RuntimeError("CHUNK_OVERLAP must be smaller than CHUNK_SIZE.")
+            raise ConfigurationError("CHUNK_OVERLAP must be smaller than CHUNK_SIZE.")
+        check_dimensions(embedding_family(self.embedding_model), self.embedding_dimensions)
