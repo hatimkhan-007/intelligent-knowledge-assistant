@@ -1,11 +1,12 @@
 """Builds all services once and wires their dependencies (simple dependency injection)."""
 from dataclasses import dataclass
 
+from app.ai_models import GenerationSettings
 from app.config import Config
-from app.services import gemini_service
 from app.services.chroma_service import ChromaService
 from app.services.document_processor import DocumentProcessor
 from app.services.embedding_service import EmbeddingService
+from app.services.gemini_client import build_client
 from app.services.gemini_service import GeminiService
 from app.services.ingestion_service import IngestionService
 from app.services.rag_pipeline import RagPipeline
@@ -22,10 +23,16 @@ class Services:
 
 
 def build_services(cfg: Config) -> Services:
-    client = gemini_service.build_client(cfg.gemini_api_key)
-    gemini = GeminiService(client, cfg.chat_model)
-    embedder = EmbeddingService(client, cfg.embedding_model, cfg.embedding_dimensions)
-    store = ChromaService(cfg.chroma_dir, cfg.chroma_collection)
+    client = build_client(cfg.gemini_api_key, cfg.gemini_timeout_s)
+    gemini = GeminiService(client, GenerationSettings(
+        model=cfg.chat_model, fallback_model=cfg.fallback_chat_model or None,
+        temperature=cfg.chat_temperature, max_output_tokens=cfg.chat_max_output_tokens,
+        timeout_s=cfg.gemini_timeout_s, max_retries=cfg.gemini_max_retries))
+    embedder = EmbeddingService(client, cfg.embedding_model, cfg.embedding_dimensions,
+                                cfg.embedding_batch_size, cfg.gemini_max_retries)
+    # The store is told the embedder's model/dimension so the two can never drift apart.
+    store = ChromaService(cfg.chroma_dir, cfg.chroma_collection,
+                          embedder.dimensions, embedder.model)
     processor = DocumentProcessor(cfg.chunk_size, cfg.chunk_overlap, cfg.allowed_extensions)
     ingestion = IngestionService(processor, embedder, store, cfg.knowledge_dir)
     rag = RagPipeline(gemini, embedder, store, cfg.top_k, cfg.max_distance,
