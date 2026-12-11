@@ -21,7 +21,7 @@ class IngestionService:
     def ingest_file(self, path: Path) -> int:
         chunks = self.processor.process(path)
         embeddings = self.embedder.embed_documents([c["text"] for c in chunks])
-        n = self.store.add_chunks(path.name, chunks, embeddings)
+        n = self.store.upsert_document(path.name, chunks, embeddings)
         log.info("Ingested %s (%d chunks)", path.name, n)
         return n
 
@@ -43,5 +43,5 @@ class IngestionService:
         known = {d["source"] for d in self.store.list_sources()}
         if filename not in known and not path.exists():
             raise NotFoundError(f"Document '{filename}' not found.")
-        self.store.delete_source(filename)
+        self.store.delete_document(filename)
         path.unlink(missing_ok=True)
