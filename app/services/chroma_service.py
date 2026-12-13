@@ -245,19 +245,45 @@ class ChromaService:
                 for i, d, m in zip(data["ids"], data["documents"], data["metadatas"])]
         return sorted(rows, key=lambda r: r["chunk_index"])
 
+    def _all_metadatas(self):
+        """Yield the metadata of every stored chunk, a page at a time."""
+        offset = 0
+        while True:
+            metas = self.collection.get(include=["metadatas"], limit=1000, offset=offset)["metadatas"] or []
+            yield from metas
+            if len(metas) < 1000:
+                return
+            offset += 1000
+
     @_guard("list documents")
     def list_sources(self) -> list[dict]:
         counts: dict[str, int] = {}
-        offset = 0
-        while True:
-            data = self.collection.get(include=["metadatas"], limit=1000, offset=offset)
-            metas = data["metadatas"] or []
-            for m in metas:
-                counts[m["filename"]] = counts.get(m["filename"], 0) + 1
-            if len(metas) < 1000:
-                break
-            offset += 1000
+        for m in self._all_metadatas():
+            counts[m["filename"]] = counts.get(m["filename"], 0) + 1
         return [{"source": s, "chunks": n} for s, n in sorted(counts.items())]
+
+    @_guard("list documents")
+    def list_documents(self) -> list[dict]:
+        """One entry per indexed document with its stored metadata (for the admin API)."""
+        docs: dict[str, dict] = {}
+        for m in self._all_metadatas():
+            d = docs.setdefault(m["filename"], {"chunks": 0, "_first": m})
+            d["chunks"] += 1
+            if m.get("chunk_index", 0) < d["_first"].get("chunk_index", 0):
+                d["_first"] = m
+        out = []
+        for name, d in sorted(docs.items()):
+            first = d["_first"]
+            out.append({"document_id": first.get("doc_id") or make_doc_id(name), "filename": name,
+                        "chunks": d["chunks"], "file_type": first.get("file_type"),
+                        "title": first.get("title"), "page_count": first.get("page_count"),
+                        "size_bytes": first.get("size_bytes"), "indexed_at": first.get("indexed_at")})
+        return out
+
+    @_guard("look up the document id")
+    def find_filename_by_doc_id(self, doc_id: str) -> str | None:
+        data = self.collection.get(where={"doc_id": doc_id}, include=["metadatas"], limit=1)
+        return data["metadatas"][0]["filename"] if data["ids"] else None
 
     def count(self) -> int:
         return self.collection.count()
