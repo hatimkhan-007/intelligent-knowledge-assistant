@@ -1,5 +1,6 @@
 """Central configuration. All settings come from environment variables."""
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -28,6 +29,12 @@ def _path(name: str, default: str) -> Path:
     return p if p.is_absolute() else (BASE_DIR / p).resolve()
 
 
+def parse_origins(raw: str) -> list[str]:
+    """'http://localhost:3000/, https://app.example.com' -> clean origin list.
+    Browsers send origins without a trailing slash, so one typed with a slash would never match."""
+    return [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
+
+
 @dataclass(frozen=True)
 class Config:
     env: str = os.getenv("FLASK_ENV", "production")
@@ -52,6 +59,12 @@ class Config:
     knowledge_dir: Path = _path("KNOWLEDGE_DOCS_DIR", os.getenv("KNOWLEDGE_BASE_DIR", "./knowledge_docs"))
     max_upload_mb: int = _int("MAX_UPLOAD_MB", 10)
 
+    # Abuse protection (requests per minute per client IP; 0 disables)
+    rate_limit_chat: int = _int("RATE_LIMIT_CHAT_PER_MINUTE", 20)
+    rate_limit_admin: int = _int("RATE_LIMIT_ADMIN_PER_MINUTE", 30)
+    # True behind a reverse proxy such as Render, so the real client IP is read from X-Forwarded-For
+    trust_proxy: bool = os.getenv("TRUST_PROXY", "false").lower() == "true"
+
     chunk_size: int = _int("CHUNK_SIZE", 1000)
     chunk_overlap: int = _int("CHUNK_OVERLAP", 150)
     # Retrieval quality (see README "Hallucination control"):
@@ -64,11 +77,7 @@ class Config:
     max_history_turns: int = _int("MAX_HISTORY_TURNS", 6)
     max_message_chars: int = _int("MAX_MESSAGE_CHARS", 2000)
 
-    cors_origins: list = field(
-        default_factory=lambda: [
-            o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()
-        ]
-    )
+    cors_origins: list = field(default_factory=lambda: parse_origins(os.getenv("CORS_ORIGINS", "")))
     admin_api_key: str = os.getenv("ADMIN_API_KEY", "")
 
     auto_ingest_on_start: bool = os.getenv("AUTO_INGEST_ON_START", "true").lower() == "true"
@@ -93,6 +102,13 @@ class Config:
             raise ConfigurationError("CHUNK_SIZE must be at least 200 characters.")
         if not 0 <= self.chunk_overlap < self.chunk_size // 2:
             raise ConfigurationError("CHUNK_OVERLAP must be between 0 and half of CHUNK_SIZE.")
+        for origin in self.cors_origins:
+            if origin != "*" and not re.fullmatch(r"https?://[^/\s]+", origin):
+                raise ConfigurationError(
+                    f"CORS_ORIGINS entry '{origin}' is not a valid origin. Use the form "
+                    "https://your-frontend.example.com or http://localhost:5173 (no path).")
+        if self.rate_limit_chat < 0 or self.rate_limit_admin < 0:
+            raise ConfigurationError("Rate limits must be 0 (disabled) or a positive number.")
         if self.top_k < 1:
             raise ConfigurationError("TOP_K must be at least 1.")
         if not 0 < self.max_distance <= 2 or not 0 <= self.relative_margin <= 2:
