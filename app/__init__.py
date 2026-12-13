@@ -1,9 +1,12 @@
 """Flask application factory."""
 import logging
+import uuid
 
-from flask import Flask
+from flask import Flask, g, request
 from flask_cors import CORS
+from werkzeug.middleware.proxy_fix import ProxyFix
 
+from app.api.rate_limit import SlidingWindowLimiter
 from app.api.routes import api
 from app.config import Config
 from app.errors import register_error_handlers
@@ -21,9 +24,33 @@ def create_app(config: Config | None = None, services=None) -> Flask:
     app.config["SECRET_KEY"] = cfg.secret_key
     app.config["MAX_CONTENT_LENGTH"] = cfg.max_upload_mb * 1024 * 1024
     app.config["APP_CONFIG"] = cfg
+    app.extensions["rate_limiter"] = SlidingWindowLimiter()
+    if cfg.trust_proxy:  # behind Render/nginx: use the real client IP for rate limiting
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
-    CORS(app, resources={r"/api/*": {"origins": cfg.cors_origins}},
-         allow_headers=["Content-Type", "X-API-Key"])
+    # Only the configured frontend origins may call the API from a browser.
+    if not cfg.cors_origins:
+        log.warning("CORS_ORIGINS is empty: browsers will block every frontend request.")
+    CORS(app, resources={r"/api/*": {
+        "origins": cfg.cors_origins,
+        "methods": ["GET", "POST", "DELETE", "OPTIONS"],
+        "allow_headers": ["Content-Type", "X-API-Key"],
+        "expose_headers": ["Retry-After", "X-Request-ID"],
+        "max_age": 600,
+    }})
+
+    @app.before_request
+    def assign_request_id():
+        g.request_id = uuid.uuid4().hex[:12]
+
+    @app.after_request
+    def add_security_headers(response):
+        response.headers["X-Request-ID"] = getattr(g, "request_id", "-")
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        if request.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
     if services is None:
         from app.services.container import build_services
