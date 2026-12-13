@@ -4,6 +4,10 @@
 !.env.example
 *.pem
 *.key
+*.p12
+*.pfx
+credentials*.json
+service-account*.json
 
 # Python
 __pycache__/
@@ -17,10 +21,22 @@ env/
 build/
 dist/
 
-# Vector DB data and uploads
-data/chroma/
-data/*.sqlite3
+# Vector DB data and uploads (rebuilt from knowledge_docs/ with: python -m scripts.ingest)
+knowledge_docs/.incoming/
+data/*
+!data/.gitkeep
 chroma_db/
+*.sqlite3
+*.db
+
+# Node / frontend (if the frontend lives in the same repository)
+node_modules/
+.env.local
+.env.*.local
+
+# Test / coverage output
+.coverage
+htmlcov/
 
 # IDE / OS
 .vscode/
