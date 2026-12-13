@@ -3,7 +3,7 @@ from flask import Blueprint, current_app, jsonify, request
 from werkzeug.utils import secure_filename
 
 from app.api.auth import admin_required
-from app.errors import DocumentError, ValidationError
+from app.errors import ValidationError
 
 api = Blueprint("api", __name__, url_prefix="/api")
 
@@ -80,16 +80,9 @@ def upload_document():
     if not name or not _svc().processor.is_supported(name):
         raise ValidationError("Only .pdf and .txt files are supported.")
 
-    kdir = _cfg().knowledge_dir
-    kdir.mkdir(parents=True, exist_ok=True)
-    path = kdir / name
-    file.save(path)
-    try:
-        chunks = _svc().ingestion.ingest_file(path)
-    except Exception:
-        path.unlink(missing_ok=True)  # don't keep files that failed to index
-        raise
-    return jsonify({"document": name, "chunks": chunks}), 201
+    # Indexed first, saved to the knowledge folder only if accepted (see IngestionService).
+    result = _svc().ingestion.ingest_upload(name, file.read())
+    return jsonify(result.to_dict()), 201 if result.changed else 200
 
 
 @api.delete("/documents/<path:filename>")
