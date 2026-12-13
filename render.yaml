@@ -21,6 +21,8 @@ services:
         generateValue: true
       - key: CORS_ORIGINS
         sync: false               # e.g. https://your-frontend.onrender.com
+      - key: TRUST_PROXY
+        value: "true"
       - key: GEMINI_CHAT_MODEL
         value: gemini-3.8-flash
       - key: GEMINI_FALLBACK_MODEL
