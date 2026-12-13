@@ -20,9 +20,9 @@ Every response carries an `X-Request-ID` header; errors repeat it as `error.requ
 ```json
 { "status": "ok", "version": "1.0.0", "time": "2026-12-13T09:30:00+00:00",
   "chat_model": "gemini-3.8-flash", "embedding_model": "gemini-embedding-2",
-  "indexed_chunks": 20, "ready": true, "uploads_enabled": true }
+  "indexed_chunks": 20, "ready": true, "indexing": false, "uploads_enabled": true }
 ```
-`ready` is `false` until at least one document is indexed.
+`ready` is `false` until at least one document is indexed. `indexing` is `true` while the start-up indexing runs in the background (first deploy, or an empty/wiped vector DB).
 
 ## POST /api/chat
 Request:
