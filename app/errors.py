@@ -1,8 +1,8 @@
 """Custom exceptions and a single place that turns them into JSON responses."""
 import logging
 
-from flask import jsonify
-from werkzeug.exceptions import HTTPException
+from flask import g, jsonify, has_request_context
+from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 
 log = logging.getLogger(__name__)
 
@@ -38,6 +38,21 @@ class NotFoundError(AppError):
 class DocumentError(AppError):
     status_code = 422
     code = "document_error"
+
+
+class UnsupportedFileTypeError(AppError):
+    status_code = 415
+    code = "unsupported_media_type"
+
+
+class TooManyRequestsError(AppError):
+    """The caller exceeded the per-minute rate limit."""
+    status_code = 429
+    code = "too_many_requests"
+
+    def __init__(self, message: str, retry_after: int = 60):
+        super().__init__(message)
+        self.retry_after = retry_after
 
 
 class ConfigurationError(AppError):
@@ -87,15 +102,30 @@ class EmbeddingSpaceMismatchError(VectorStoreError):
 
 
 def _payload(code: str, message: str):
-    return {"error": {"code": code, "message": message}}
+    """Every error has the same shape. `request_id` lets a user quote a failure to the admin,
+    who can find the matching (detailed) log line - details are never sent to the client."""
+    body = {"code": code, "message": message}
+    if has_request_context() and getattr(g, "request_id", None):
+        body["request_id"] = g.request_id
+    return {"error": body}
 
 
 def register_error_handlers(app):
     @app.errorhandler(AppError)
     def handle_app_error(e: AppError):
         if e.status_code >= 500:
-            log.exception("Application error: %s", e.message)
-        return jsonify(_payload(e.code, e.message)), e.status_code
+            log.exception("Application error [%s]: %s", getattr(g, "request_id", "-"), e.message)
+        response = jsonify(_payload(e.code, e.message))
+        response.status_code = e.status_code
+        if isinstance(e, TooManyRequestsError):
+            response.headers["Retry-After"] = str(e.retry_after)
+        return response
+
+    @app.errorhandler(RequestEntityTooLarge)
+    def handle_too_large(e):
+        limit = app.config.get("MAX_CONTENT_LENGTH") or 0
+        return jsonify(_payload("payload_too_large",
+                                f"The upload is too large. Maximum size is {limit // (1024 * 1024)} MB.")), 413
 
     @app.errorhandler(HTTPException)
     def handle_http(e: HTTPException):
@@ -104,5 +134,5 @@ def register_error_handlers(app):
 
     @app.errorhandler(Exception)
     def handle_unexpected(e: Exception):
-        log.exception("Unhandled exception")
+        log.exception("Unhandled exception [%s]", getattr(g, "request_id", "-"))
         return jsonify(_payload("internal_error", "Something went wrong on the server.")), 500
