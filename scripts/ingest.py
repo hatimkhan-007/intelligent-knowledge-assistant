@@ -1,4 +1,5 @@
-"""CLI: index everything in knowledge_base/ into ChromaDB.
+"""CLI: synchronise knowledge_docs/ with ChromaDB (new/changed files indexed,
+unchanged skipped, deleted files removed).
 
 Usage:
     python -m scripts.ingest            index the knowledge base
