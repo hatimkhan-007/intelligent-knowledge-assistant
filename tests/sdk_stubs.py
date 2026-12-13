@@ -176,17 +176,34 @@ def _build_flask_cors():
     mod = pytypes.ModuleType("flask_cors")
 
     def CORS(app, resources=None, allow_headers=None):
-        origins = []
-        for conf in (resources or {}).values():
-            origins = conf.get("origins", [])
+        """Emulates flask-cors: allow-listed origins only, and answers OPTIONS preflights."""
+        conf = next(iter((resources or {}).values()), {})
+        origins = conf.get("origins", [])
+        methods = conf.get("methods", ["GET", "POST", "OPTIONS"])
+        headers = conf.get("allow_headers", allow_headers or [])
+        expose = conf.get("expose_headers", [])
 
-        @app.after_request
-        def add_headers(resp):
+        def decorate(resp):
             from flask import request
             origin = request.headers.get("Origin")
-            if origin and origin in origins:
-                resp.headers["Access-Control-Allow-Origin"] = origin
+            if origin and ("*" in origins or origin in origins):
+                resp.headers["Access-Control-Allow-Origin"] = origin if "*" not in origins else "*"
+                resp.headers["Vary"] = "Origin"
+                if expose:
+                    resp.headers["Access-Control-Expose-Headers"] = ", ".join(expose)
+                if request.method == "OPTIONS":
+                    resp.headers["Access-Control-Allow-Methods"] = ", ".join(methods)
+                    resp.headers["Access-Control-Allow-Headers"] = ", ".join(headers)
+                    resp.headers["Access-Control-Max-Age"] = str(conf.get("max_age", 5))
             return resp
+
+        @app.before_request
+        def preflight():
+            from flask import request
+            if request.method == "OPTIONS" and request.headers.get("Access-Control-Request-Method"):
+                return decorate(app.make_response(("", 204)))
+
+        app.after_request(decorate)
 
     mod.CORS = CORS
     return mod
