@@ -33,8 +33,11 @@ def build_services(cfg: Config) -> Services:
     # The store is told the embedder's model/dimension so the two can never drift apart.
     store = ChromaService(cfg.chroma_dir, cfg.chroma_collection,
                           embedder.dimensions, embedder.model)
-    processor = DocumentProcessor(cfg.chunk_size, cfg.chunk_overlap, cfg.allowed_extensions)
+    processor = DocumentProcessor(cfg.chunk_size, cfg.chunk_overlap, cfg.allowed_extensions,
+                                  cfg.max_upload_mb * 1024 * 1024)
     ingestion = IngestionService(processor, embedder, store, cfg.knowledge_dir)
     rag = RagPipeline(gemini, embedder, store, cfg.top_k, cfg.max_distance,
-                      cfg.max_history_turns, cfg.assistant_name, cfg.assistant_scope)
+                      cfg.max_history_turns, cfg.assistant_name, cfg.assistant_scope,
+                      relative_margin=cfg.relative_margin, max_context_chars=cfg.max_context_chars,
+                      temperature=cfg.rag_temperature, rewrite_queries=cfg.query_rewrite)
     return Services(gemini, embedder, store, processor, ingestion, rag)
