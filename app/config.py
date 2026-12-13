@@ -48,13 +48,19 @@ class Config:
     chroma_dir: Path = _path("CHROMA_PERSIST_DIR", "./data/chroma")
     chroma_collection: str = os.getenv("CHROMA_COLLECTION", "fyp_knowledge")
 
-    knowledge_dir: Path = _path("KNOWLEDGE_BASE_DIR", "./knowledge_base")
+    # KNOWLEDGE_BASE_DIR is the pre-Phase-3 name, still honoured as a fallback.
+    knowledge_dir: Path = _path("KNOWLEDGE_DOCS_DIR", os.getenv("KNOWLEDGE_BASE_DIR", "./knowledge_docs"))
     max_upload_mb: int = _int("MAX_UPLOAD_MB", 10)
 
     chunk_size: int = _int("CHUNK_SIZE", 1000)
     chunk_overlap: int = _int("CHUNK_OVERLAP", 150)
-    top_k: int = _int("TOP_K", 4)
-    max_distance: float = _float("MAX_DISTANCE", 0.65)
+    # Retrieval quality (see README "Hallucination control"):
+    top_k: int = _int("TOP_K", 5)                          # candidates fetched from ChromaDB
+    max_distance: float = _float("MAX_DISTANCE", 0.65)     # absolute cosine-distance ceiling
+    relative_margin: float = _float("RETRIEVAL_RELATIVE_MARGIN", 0.2)  # max gap to the best hit
+    max_context_chars: int = _int("MAX_CONTEXT_CHARS", 12000)
+    rag_temperature: float = _float("RAG_TEMPERATURE", 0.2)
+    query_rewrite: bool = os.getenv("QUERY_REWRITE", "true").lower() == "true"
     max_history_turns: int = _int("MAX_HISTORY_TURNS", 6)
     max_message_chars: int = _int("MAX_MESSAGE_CHARS", 2000)
 
@@ -83,6 +89,13 @@ class Config:
             raise ConfigurationError(
                 "GEMINI_API_KEY is not set. Copy .env.example to .env and add your key."
             )
-        if self.chunk_overlap >= self.chunk_size:
-            raise ConfigurationError("CHUNK_OVERLAP must be smaller than CHUNK_SIZE.")
+        if self.chunk_size < 200:
+            raise ConfigurationError("CHUNK_SIZE must be at least 200 characters.")
+        if not 0 <= self.chunk_overlap < self.chunk_size // 2:
+            raise ConfigurationError("CHUNK_OVERLAP must be between 0 and half of CHUNK_SIZE.")
+        if self.top_k < 1:
+            raise ConfigurationError("TOP_K must be at least 1.")
+        if not 0 < self.max_distance <= 2 or not 0 <= self.relative_margin <= 2:
+            raise ConfigurationError("MAX_DISTANCE must be in (0, 2] and "
+                                     "RETRIEVAL_RELATIVE_MARGIN in [0, 2] (cosine distance).")
         check_dimensions(embedding_family(self.embedding_model), self.embedding_dimensions)
