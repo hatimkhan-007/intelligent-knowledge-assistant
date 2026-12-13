@@ -3,6 +3,8 @@
 We always supply our own Gemini embeddings, so Chroma never embeds anything itself.
 Each chunk is stored with a unique, deterministic id and this metadata:
     filename, doc_id, page (0 = not applicable), chunk_index, chunk_id
+plus optional document-level fields supplied by ingestion (content_hash, chunk_config,
+file_type, title, page_count, indexed_at) which power duplicate detection.
 The collection also records which embedding model/dimension filled it, and refuses to be
 opened with a different one (mixed embedding spaces silently give bad search results).
 """
@@ -130,8 +132,10 @@ class ChromaService:
     # ---- write -----------------------------------------------------------
     @_guard("store the document")
     def upsert_document(self, filename: str, chunks: list[dict],
-                        embeddings: list[list[float]]) -> int:
+                        embeddings: list[list[float]], doc_metadata: dict | None = None) -> int:
         """Insert a document, or update it in place if `filename` already exists.
+
+        `doc_metadata` (str/int/float/bool values only) is copied onto every chunk.
 
         New chunks are written first and stale ones (from a longer earlier version) are removed
         afterwards, so a failure part-way never leaves the document empty.
@@ -147,8 +151,9 @@ class ChromaService:
 
         doc_id = make_doc_id(filename)
         ids = [make_chunk_id(doc_id, i) for i in range(len(chunks))]
+        extra = {k: v for k, v in (doc_metadata or {}).items() if v is not None}
         metadatas = [
-            {"filename": filename, "doc_id": doc_id, "page": int(c.get("page") or 0),
+            {**extra, "filename": filename, "doc_id": doc_id, "page": int(c.get("page") or 0),
              "chunk_index": i, "chunk_id": ids[i]}
             for i, c in enumerate(chunks)
         ]
@@ -185,6 +190,23 @@ class ChromaService:
             self.collection.delete(ids=ids)
         log.info("Deleted %s: %d chunks", filename, len(ids))
         return len(ids)
+
+    # ---- document lookups (used to avoid re-indexing) --------------------
+    @_guard("look up the document")
+    def get_document_info(self, filename: str) -> dict | None:
+        """Document-level metadata of an indexed file, or None if it is not indexed."""
+        data = self.collection.get(where={"filename": filename}, include=["metadatas"])
+        if not data["ids"]:
+            return None
+        first = min(data["metadatas"], key=lambda m: m.get("chunk_index", 0))
+        return {**first, "chunks": len(data["ids"])}
+
+    @_guard("look up the content hash")
+    def find_document_by_hash(self, content_hash: str) -> str | None:
+        """Filename of an already indexed document with identical content, if any."""
+        data = self.collection.get(where={"content_hash": content_hash}, include=["metadatas"],
+                                   limit=1)
+        return data["metadatas"][0]["filename"] if data["ids"] else None
 
     # ---- read ------------------------------------------------------------
     @_guard("search")
