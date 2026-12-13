@@ -81,6 +81,15 @@ class Config:
     admin_api_key: str = os.getenv("ADMIN_API_KEY", "")
 
     auto_ingest_on_start: bool = os.getenv("AUTO_INGEST_ON_START", "true").lower() == "true"
+    # Index in a background thread so the web server answers health checks immediately
+    # (a large knowledge base can take minutes to embed).
+    auto_ingest_background: bool = os.getenv("AUTO_INGEST_BACKGROUND", "true").lower() == "true"
+    # Documents shipped in the repository. Copied into KNOWLEDGE_DOCS_DIR on the very first boot
+    # when that directory is empty (this is how a fresh persistent disk gets its starting content).
+    seed_docs_dir: Path = _path("SEED_DOCS_DIR", "./knowledge_docs")
+    # Where a Render persistent disk is mounted. Used only to warn about ephemeral storage.
+    persistent_disk_path: str = os.getenv("PERSISTENT_DISK_PATH", "/var/data")
+    on_render: bool = os.getenv("RENDER", "").lower() == "true"   # Render sets RENDER=true itself
     assistant_name: str = os.getenv("ASSISTANT_NAME", "FYP Assistant")
     assistant_scope: str = os.getenv(
         "ASSISTANT_SCOPE",
@@ -115,3 +124,34 @@ class Config:
             raise ConfigurationError("MAX_DISTANCE must be in (0, 2] and "
                                      "RETRIEVAL_RELATIVE_MARGIN in [0, 2] (cosine distance).")
         check_dimensions(embedding_family(self.embedding_model), self.embedding_dimensions)
+
+    def production_check(self) -> tuple[list[str], list[str]]:
+        """Return (errors, warnings) for a real (non-test) start in production.
+        Errors stop the server from starting; warnings are logged once at startup."""
+        errors: list[str] = []
+        warnings: list[str] = []
+        if self.env == "development":
+            if self.on_render:
+                errors.append("FLASK_ENV=development on Render. Set FLASK_ENV=production.")
+            return errors, warnings
+        if self.secret_key in ("dev-only-change-me", "change-me") or len(self.secret_key) < 16:
+            errors.append("SECRET_KEY is missing, a placeholder or shorter than 16 characters. "
+                          "Set a long random value (Render can generate one).")
+        if self.admin_api_key and len(self.admin_api_key) < 16:
+            errors.append("ADMIN_API_KEY is shorter than 16 characters. Use a long random value.")
+        if not self.admin_api_key:
+            warnings.append("ADMIN_API_KEY is empty: document upload/delete/reindex endpoints are disabled.")
+        if not self.cors_origins:
+            warnings.append("CORS_ORIGINS is empty: browsers will block every frontend request.")
+        elif "*" in self.cors_origins:
+            warnings.append("CORS_ORIGINS contains '*': any website can call this API from a browser.")
+        elif all("localhost" in o or "127.0.0.1" in o for o in self.cors_origins):
+            warnings.append("CORS_ORIGINS only lists localhost origins: the deployed frontend will be blocked.")
+        if self.on_render:
+            root = Path(self.persistent_disk_path).resolve()
+            chroma = self.chroma_dir.resolve()
+            if root != chroma and root not in chroma.parents:
+                warnings.append(
+                    f"CHROMA_PERSIST_DIR is not under {root}: unless a persistent disk is mounted there "
+                    "the vector index is EPHEMERAL and is rebuilt (re-embedded) after every restart.")
+        return errors, warnings
