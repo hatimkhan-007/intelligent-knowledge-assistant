@@ -55,21 +55,30 @@ class FakeGemini:
         return "fake answer"
 
 
-@pytest.fixture
-def env(tmp_path):
-    cfg = Config(
+def build_env(tmp_path, **cfg_overrides):
+    """App + fake services. `cfg_overrides` replace Config fields (rate limits, upload size...)."""
+    settings = dict(
         chroma_dir=tmp_path / "chroma", knowledge_dir=tmp_path / "kb",
         admin_api_key="secret", cors_origins=["http://localhost:3000"],
         max_distance=0.9, top_k=3, auto_ingest_on_start=False,
+        rate_limit_chat=0, rate_limit_admin=0,        # limits are tested explicitly
     )
+    cfg = Config(**{**settings, **cfg_overrides})
     embedder, gemini = FakeEmbedder(), FakeGemini()
     store = ChromaService(cfg.chroma_dir, "test", embedder.dimensions, embedder.model)
-    proc = DocumentProcessor(cfg.chunk_size, cfg.chunk_overlap, cfg.allowed_extensions)
+    proc = DocumentProcessor(cfg.chunk_size, cfg.chunk_overlap, cfg.allowed_extensions,
+                             cfg.max_upload_mb * 1024 * 1024)
     ing = IngestionService(proc, embedder, store, cfg.knowledge_dir)
-    rag = RagPipeline(gemini, embedder, store, cfg.top_k, cfg.max_distance, 6, "Bot", "tests")
+    rag = RagPipeline(gemini, embedder, store, cfg.top_k, cfg.max_distance, 6, "Bot", "tests",
+                      rewrite_queries=False)  # FakeGemini cannot rewrite queries
     services = Services(gemini, embedder, store, proc, ing, rag)
     app = create_app(cfg, services=services)
     return app, services, gemini
+
+
+@pytest.fixture
+def env(tmp_path):
+    return build_env(tmp_path)
 
 
 @pytest.fixture
