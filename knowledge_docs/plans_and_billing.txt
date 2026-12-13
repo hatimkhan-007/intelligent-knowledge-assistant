@@ -1,0 +1,9 @@
+Plans and Billing
+
+Plans. The Free plan includes one project and 100 MB of storage. The Pro plan costs 12 US dollars per month and includes unlimited projects and 50 GB of storage. The Team plan costs 30 US dollars per month for up to ten members and adds shared workspaces and priority support.
+
+Payment methods. We accept Visa, Mastercard and PayPal. Bank transfers are available for yearly Team plans only. All prices are charged in US dollars and include applicable taxes.
+
+Refunds. You can request a full refund within 14 days of your first payment on any paid plan. Refunds are returned to the original payment method within five business days. Renewal payments are not refundable, but you can cancel at any time and keep access until the end of the billing period.
+
+Upgrading and downgrading. Upgrading takes effect immediately and you are charged only the difference for the rest of the billing period. A downgrade takes effect at the start of the next billing period. If your storage use is above the limit of the lower plan, uploads are blocked until you delete files.

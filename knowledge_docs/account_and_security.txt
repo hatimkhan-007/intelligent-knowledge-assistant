@@ -1,0 +1,9 @@
+Account and Security Guide
+
+Creating an account. Open the website, choose "Sign up" and enter your name, email address and a password of at least 10 characters. A verification link is sent to your email address and stays valid for 24 hours. You cannot log in until the address is verified.
+
+Resetting a password. Open the login page, click "Forgot password" and enter your email address. A reset link is emailed to you and expires after one hour. If the link has expired, request a new one. After resetting, you are logged out of all other devices.
+
+Two-factor authentication. Two-factor authentication is optional but recommended. Turn it on under Settings, then Security, and scan the QR code with an authenticator app. Save the ten backup codes shown after setup; each code can be used once if you lose your phone.
+
+Deleting an account. Go to Settings, then Privacy, and choose "Delete my account". Your personal data is permanently erased after 30 days. Until then you can cancel the deletion by logging in again.
