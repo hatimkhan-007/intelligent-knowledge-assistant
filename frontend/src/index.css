@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* One hue, flat tones. #102338 is the brand base. */
+  --color-ink: #102338;
+  --color-ink-deep: #0a1827;
+  --color-ink-raised: #17304a;
+  --color-ink-high: #1f3d5c;
+  --color-line: rgb(255 255 255 / 0.12);
+  --color-line-strong: rgb(255 255 255 / 0.24);
+  --color-mist: rgb(255 255 255 / 0.66);
+  --color-faint: rgb(255 255 255 / 0.42);
+  --color-ok: #6fdcae;
+  --color-warn: #f2c879;
+  --color-bad: #ff9a9a;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-ink);
+  color: #fff;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.02em; }
+
+::selection { background: #fff; color: var(--color-ink); }
+:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 40px var(--color-ink-raised) inset;
+  -webkit-text-fill-color: #fff;
+}
+
+* { scrollbar-width: thin; scrollbar-color: var(--color-ink-high) transparent; }
+
+/* Logo pieces assemble once (page load) and loop while the assistant is thinking */
+@keyframes piece-in {
+  from { opacity: 0; transform: translate(var(--dx), var(--dy)); }
+  to   { opacity: 1; transform: translate(0, 0); }
+}
+@keyframes piece-think {
+  0%, 100% { opacity: 1; transform: translate(0, 0); }
+  50%      { opacity: 0.25; transform: translate(var(--dx), var(--dy)); }
+}
+.piece { transform-box: fill-box; }
+.assemble .piece { animation: piece-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.thinking .piece { animation: piece-think 1.4s ease-in-out infinite; }
+.piece:nth-child(2) { animation-delay: 0.12s !important; }
+.piece:nth-child(3) { animation-delay: 0.24s !important; }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+.rise { animation: rise 0.25s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .assemble .piece, .thinking .piece, .rise { animation: none !important; }
+}
+
+/* Answer typography */
+.prose-answer p { margin: 0 0 0.8em; }
+.prose-answer p:last-child { margin-bottom: 0; }
+.prose-answer ul, .prose-answer ol { margin: 0 0 0.8em; padding-left: 1.25em; }
+.prose-answer li { margin: 0.25em 0; }
+.prose-answer strong { font-weight: 650; }
+.prose-answer code {
+  background: var(--color-ink-raised);
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  padding: 0.05em 0.4em;
+  font-size: 0.9em;
+}
