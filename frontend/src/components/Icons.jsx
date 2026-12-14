@@ -1,0 +1,16 @@
+const base = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
+export const PlusIcon = (p) => <svg {...base} {...p}><path d="M12 5v14M5 12h14" /></svg>;
+export const SendIcon = (p) => <svg {...base} {...p}><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
+export const StopIcon = (p) => <svg {...base} {...p}><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none" /></svg>;
+export const CopyIcon = (p) => <svg {...base} {...p}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>;
+export const RefreshIcon = (p) => <svg {...base} {...p}><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" /></svg>;
+export const ThumbUpIcon = (p) => <svg {...base} {...p}><path d="M7 11v9H4v-9h3ZM7 11l4-7c1.5 0 2.5 1 2.2 2.6L12.6 9H19a1.5 1.5 0 0 1 1.5 1.8l-1.3 7A2 2 0 0 1 17.200 19.500H7" /></svg>;
+export const ThumbDownIcon = (p) => <svg {...base} {...p}><path d="M7 13V4H4v9h3ZM7 13l4 7c1.500 0 2.500-1 2.200-2.600L12.600 15H19a1.500 1.500 0 0 0 1.500-1.800l-1.300-7A2 2 0 0 0 17.200 4.500H7" /></svg>;
+export const DocIcon = (p) => <svg {...base} {...p}><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h6" /></svg>;
+export const MenuIcon = (p) => <svg {...base} {...p}><path d="M4 7h16M4 12h16M4 17h10" /></svg>;
+export const CloseIcon = (p) => <svg {...base} {...p}><path d="M6 6l12 12M18 6 6 18" /></svg>;
+export const TrashIcon = (p) => <svg {...base} {...p}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>;
+export const UploadIcon = (p) => <svg {...base} {...p}><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>;
+export const LogoutIcon = (p) => <svg {...base} {...p}><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9" /></svg>;
+export const UserIcon = (p) => <svg {...base} {...p}><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></svg>;
+export const ChatIcon = (p) => <svg {...base} {...p}><path d="M4 5h16v11H9l-5 4z" /></svg>;
