@@ -1,63 +1,69 @@
-# Render Blueprint for the FYP chatbot backend (PAID web service + persistent disk).
-#
-# WHERE THIS FILE MUST LIVE: Render reads render.yaml from the ROOT of the GitHub repository.
-#   * Repo root = the folder that CONTAINS chatbot-backend/  -> keep `rootDir: chatbot-backend`.
-#   * Repo root = the folder that contains app/ and wsgi.py   -> delete the `rootDir` line.
-#
-# WHY A PAID PLAN: Render persistent disks are available for paid web services only. Free web
-# services have an ephemeral filesystem (wiped on every deploy, restart and idle spin-down), so
-# ChromaDB data would be lost. Free-plan alternative: see DEPLOYMENT.md, section "Free plan".
+
 services:
   - type: web
     name: fyp-chatbot-backend
     runtime: python
-    rootDir: chatbot-backend
-    plan: 0.5c-512mb           # smallest paid size. If the service is killed for memory, use 1c-2g.
-    region: singapore          # cannot be changed later; pick the region closest to your users
+    plan: 0.5c-512mb
+    region: singapore
     autoDeployTrigger: commit
+
     buildCommand: pip install -r requirements.txt
-    # ONE worker (ChromaDB local store + in-memory rate limiter). See gunicorn.conf.py.
     startCommand: gunicorn wsgi:app -c gunicorn.conf.py
     healthCheckPath: /api/health
+
     disk:
       name: chatbot-data
-      mountPath: /var/data     # only data under this path survives restarts and deploys
+      mountPath: /var/data
       sizeGB: 1
+
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.3
+
       - key: FLASK_ENV
         value: production
+
       - key: LOG_LEVEL
         value: INFO
+
       - key: TRUST_PROXY
         value: "true"
-      # --- secrets: asked for once when the Blueprint is first created, never stored in git ---
+
       - key: GEMINI_API_KEY
         sync: false
+
       - key: ADMIN_API_KEY
-        sync: false              # 16+ random characters
+        sync: false
+
       - key: CORS_ORIGINS
-        sync: false              # your frontend origin, e.g. https://my-app.vercel.app (no trailing slash)
+        sync: false
+
       - key: SECRET_KEY
         generateValue: true
-      # --- storage: everything stateful lives on the disk ---
+
       - key: PERSISTENT_DISK_PATH
         value: /var/data
+
       - key: CHROMA_PERSIST_DIR
         value: /var/data/chroma
+
       - key: KNOWLEDGE_DOCS_DIR
-        value: /var/data/knowledge_docs   # uploads live here; seeded from the repo on first boot
+        value: /var/data/knowledge_docs
+
       - key: SEED_DOCS_DIR
         value: ./knowledge_docs
+
       - key: AUTO_INGEST_ON_START
         value: "true"
-      # --- models (verify with `python -m scripts.check_gemini`) ---
+
       - key: GEMINI_CHAT_MODEL
         value: gemini-3.8-flash
+
       - key: GEMINI_FALLBACK_MODEL
         value: gemini-3.5-flash-lite
+
       - key: GEMINI_EMBEDDING_MODEL
         value: gemini-embedding-2
+
       - key: EMBEDDING_DIMENSIONS
         value: "768"
