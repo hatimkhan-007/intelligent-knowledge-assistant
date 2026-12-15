@@ -39,12 +39,31 @@ export function AuthProvider({ children }) {
         return signInWithEmailAndPassword(auth, email.trim(), password);
       },
       async register({ name, email, password }) {
-        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-        if (name.trim()) await updateProfile(cred.user, { displayName: name.trim() });
-        try { await sendEmailVerification(cred.user); } catch { /* non-blocking */ }
-        setUser({ ...cred.user });
-        bump((n) => n + 1);
-        return cred;
+        try {
+          const cred = await createUserWithEmailAndPassword(
+            auth,
+            email.trim(),
+            password
+          );
+
+          if (name.trim()) {
+            await updateProfile(cred.user, {
+              displayName: name.trim(),
+            });
+          }
+
+          await sendEmailVerification(cred.user).catch((error) => {
+            console.warn("Verification email failed:", error.code, error.message);
+          });
+
+          setUser(cred.user);
+          bump((n) => n + 1);
+
+          return cred;
+        } catch (error) {
+          console.error("Firebase registration failed:", error.code, error.message);
+          throw error;
+        }
       },
       loginWithGoogle: () => signInWithPopup(auth, googleProvider),
       resetPassword: (email) => sendPasswordResetEmail(auth, email.trim()),
